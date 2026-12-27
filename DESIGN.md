@@ -30,7 +30,7 @@
 
 ## AI log
 
-- **Used AI for:** comparing the three problems, the design, the code, the tests and the first draft of this page. The tool was Claude Code.
+- **Used AI for:** comparing the three problems, the design, the code, the tests, the first draft of this page, the demo script and editing the demo video. The tool was Claude Code.
 - **What the coding AI got wrong:** its first bad-work attack only added filler words to true facts, so it was not a fair test. It also assumed a bad agent would always be hired twice. A failing test showed otherwise.
 - **What the agents' model got wrong:** it gave 5 facts when asked for 6. It added a detail its source did not contain, which the AI checker missed in one run. In another, the checker also flagged items that were fine.
 - **What changed after that:** the attack now joins real sentences into false facts. Agents ask the model again for anything missing, and replace flagged items with text taken straight from the source.
