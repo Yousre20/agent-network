@@ -8,7 +8,7 @@
 
 **Our own feature.** Partners are picked by Thompson Sampling, a method that usually picks proven agents but still gives newcomers a chance. The idea came from Ne3Na3, an earlier project that used it to choose prompts.
 
-**AI model.** Agents can think with a real model or with simple offline rules. With granite4:3b on this computer's processor, 4 of 4 test runs produced a guide, in 139 to 160 seconds each.
+**AI model.** Agents can think with a real model or with simple offline rules. With granite4:3b on this computer's processor, all 5 runs after the fixes described below produced a guide, each in about 2 to 3 minutes.
 
 ## Attack results (default seed, offline rules)
 
@@ -28,10 +28,11 @@
 - **Stopping blocks every further action.** It cannot interrupt a reply an AI model is already writing, but that reply is refused.
 - **Data is kept in memory.** Logs are saved after command-line runs, but reputation resets on restart. The log shows edits, but not entries cut from its end.
 
-## AI log (draft: edit this so it is true for you)
+## AI log
 
 - **Used AI for:** comparing the three problems, the design, the code, the tests and the first draft of this page. The tool was Claude Code.
 - **What the coding AI got wrong:** its first bad-work attack only added filler words to true facts, so it was not a fair test. It also assumed a bad agent would always be hired twice. A failing test showed otherwise.
 - **What the agents' model got wrong:** it gave 5 facts when asked for 6. It added a detail its source did not contain, which the AI checker missed in one run. In another, the checker also flagged items that were fine.
-- **What we changed:** the attack now joins real sentences into false facts. Agents ask the model again for anything missing, and replace flagged items with text taken straight from the source.
-- **What we rejected:** [write what you turned down or changed yourself]
+- **What changed after that:** the attack now joins real sentences into false facts. Agents ask the model again for anything missing, and replace flagged items with text taken straight from the source.
+- **What I decided:** I chose this problem out of the three. I also chose to run everything locally, and to use a small free model that suits my computer.
+- **What I rejected:** I did not reject any of the AI's suggestions outright. The changes above came from tests that showed its work was wrong.
