@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent network</title>
+<style>
+  :root { --ink:#17202a; --soft:#5b6775; --line:#d9dfe6; --page:#f4f6f8; --card:#fff; --go:#1257c9; --good:#1b7a4b; --bad:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font:15px/1.5 "Segoe UI",system-ui,sans-serif; }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:14px 24px; display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; position:sticky; top:0; z-index:1; }
+  h1 { font-size:19px; margin:0; } h2 { font-size:15px; margin:0 0 10px; }
+  #status { color:var(--soft); margin-right:auto; }
+  main { padding:20px 24px; display:grid; gap:20px; grid-template-columns:minmax(280px,360px) minmax(0,1fr); max-width:1300px; margin:auto; }
+  @media (max-width:800px) { main { grid-template-columns:minmax(0,1fr); padding:16px; } header { padding:12px 16px; } }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:6px; padding:6px 12px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--soft); } button:disabled { opacity:.5; cursor:default; }
+  button:focus-visible { outline:3px solid #8db4f0; outline-offset:1px; }
+  .go { background:var(--go); border-color:var(--go); color:#fff; } .stop { background:var(--bad); border-color:var(--bad); color:#fff; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; }
+  .stack { display:grid; gap:20px; align-content:start; }
+  .agent { padding:12px 0; border-top:1px solid var(--line); } .agent:first-of-type { border-top:0; padding-top:0; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .small { font-size:13px; color:var(--soft); overflow-wrap:anywhere; }
+  .bar { height:6px; background:var(--line); border-radius:3px; margin:8px 0; } .bar i { display:block; height:100%; border-radius:3px; background:var(--good); }
+  .bar .low { background:var(--bad); } .flag { color:var(--bad); font-weight:600; font-size:13px; }
+  #events { max-height:560px; overflow:auto; } .event { border-top:1px solid var(--line); padding:9px 0; } .event:first-child { border-top:0; }
+  .refused b,.offence b,.quarantine b { color:var(--bad); }
+  pre { white-space:pre-wrap; margin:0; font:inherit; } [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Agent network</h1><span id="status" role="status">Connecting…</span>
+  <button class="go job" data-path="/api/guide">Make a study guide</button>
+  <button class="job" data-path="/api/attack" data-name="impersonation">Attack: impersonation</button>
+  <button class="job" data-path="/api/attack" data-name="fake-reviews">Attack: fake reviews</button>
+  <button class="job" data-path="/api/attack" data-name="bad-work">Attack: bad work</button>
+  <button id="all" class="stop">Stop everything</button>
+</header>
+<main>
+  <section class="panel"><h2>Agents and reputation</h2><div id="agents"></div></section>
+  <div class="stack">
+    <section class="panel" id="result" hidden><h2 id="result-title"></h2><pre id="result-text"></pre></section>
+    <section class="panel"><h2>What happened and why (newest first)</h2><div id="events"></div></section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const make = (tag, text = "", cls = "") => Object.assign(document.createElement(tag), { textContent: text, className: cls });
+let last = "", message = "";
+
+async function send(path, body = {}) {
+  const reply = await fetch(path, { method: "POST", headers: { "X-Agentnet": "1" }, body: JSON.stringify(body) });
+  message = reply.ok ? "" : (await reply.json()).error;
+  refresh();
+}
+document.querySelectorAll(".job").forEach(b => b.onclick = () => send(b.dataset.path, { name: b.dataset.name }));
+
+function agentCard(agent) {
+  const card = make("div", "", "agent"), top = make("div", "", "row");
+  top.append(make("strong", agent.name));
+  if (agent.human) { card.append(top, make("div", "Person. Asks for work.", "small")); return card; }
+  const button = make("button", agent.stopped ? "Resume" : "Stop");
+  button.setAttribute("aria-label", `${button.textContent} ${agent.name}`);
+  button.onclick = () => send(agent.stopped ? "/api/resume" : "/api/stop", { agent: agent.id });
+  top.append(button);
+  const bar = make("div", "", "bar"), fill = make("i", "", agent.score < 40 ? "low" : "");
+  fill.style.width = agent.score + "%"; bar.append(fill);
+  card.append(top, make("div", `Reputation ${agent.score.toFixed(0)} of 100`), bar);
+  if (agent.stopped) card.append(make("div", "Stopped by a person", "flag"));
+  if (agent.quarantined) card.append(make("div", "Quarantined: not offered to anyone", "flag"));
+  card.append(make("div", `Owner: ${agent.owner}`, "small"), make("div", `Can do: ${agent.skills.join(", ") || "nothing listed"}`, "small"),
+    make("div", `Allowed to: ${agent.permissions.join(", ") || "nothing"}`, "small"), make("div", agent.id, "small"));
+  return card;
+}
+
+function draw(s) {
+  $("status").textContent = [message, s.stopped ? "Stopped by a person" : s.busy ? "Agents are working…" : "Ready",
+    `Thinking with ${s.brain}`, s.ledger_intact ? "Log intact" : "LOG WAS ALTERED"].filter(Boolean).join(" · ");
+  document.querySelectorAll(".job").forEach(b => b.disabled = s.busy || s.stopped);
+  $("all").textContent = s.stopped ? "Resume everything" : "Stop everything";
+  $("all").className = s.stopped ? "go" : "stop";
+  $("all").onclick = () => send(s.stopped ? "/api/resume" : "/api/stop");
+  $("agents").replaceChildren(...s.agents.map(agentCard));
+  $("events").replaceChildren(...[...s.events].reverse().map(e => {
+    const row = make("div", "", "event " + e.kind);
+    row.append(make("b", e.actor + " "), make("span", e.what));
+    if (e.why) row.append(make("div", "Why: " + e.why, "small"));
+    return row;
+  }));
+  const r = s.report;
+  $("result").hidden = !(r || s.output);
+  $("result-title").textContent = r ? `Attack result: ${r.attack}` : "Result";
+  $("result-text").textContent = r ? [
+    `${r.attacker}'s reputation went from ${r.before.toFixed(0)} to ${r.after.toFixed(0)}.`, "",
+    ...r.steps.map(x => `${x.blocked ? "BLOCKED" : "ALLOWED"}: ${x.tried}\n    ${x.response}`), "", ...r.notes].join("\n") : s.output;
+}
+
+async function refresh() {
+  try {
+    const text = await (await fetch("/api/state")).text();
+    if (text + message !== last) { last = text + message; draw(JSON.parse(text)); }
+  } catch { $("status").textContent = "The dashboard program is not running."; last = ""; }
+}
+setInterval(refresh, 700); refresh();
+</script>
+</body>
+</html>
